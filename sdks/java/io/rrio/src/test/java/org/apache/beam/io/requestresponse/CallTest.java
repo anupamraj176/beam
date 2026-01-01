@@ -1,3 +1,57 @@
+/**
+ * Unit tests for Call.parseAndThrow behavior.
+ */
+package org.apache.beam.io.requestresponse;
+
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import org.junit.Test;
+
+public class CallTest {
+
+  private void invokeParseAndThrow(ExecutionException e) throws Throwable {
+    CompletableFuture<Void> future = new CompletableFuture<>();
+    Method m =
+        Call.class.getDeclaredMethod(
+            "parseAndThrow", java.util.concurrent.Future.class, ExecutionException.class);
+    m.setAccessible(true);
+    try {
+      m.invoke(null, future, e);
+      fail("expected exception");
+    } catch (InvocationTargetException ite) {
+      throw ite.getCause();
+    }
+  }
+
+  @Test(expected = UserCodeTimeoutException.class)
+  public void parseAndThrow_rethrowsUserCodeTimeoutException() throws Throwable {
+    ExecutionException exe = new ExecutionException(new UserCodeTimeoutException("timeout"));
+    invokeParseAndThrow(exe);
+  }
+
+  @Test(expected = UserCodeRemoteSystemException.class)
+  public void parseAndThrow_rethrowsUserCodeRemoteSystemException() throws Throwable {
+    ExecutionException exe =
+        new ExecutionException(new UserCodeRemoteSystemException("remote"));
+    invokeParseAndThrow(exe);
+  }
+
+  @Test
+  public void parseAndThrow_wrapsOtherExceptions() throws Throwable {
+    ExecutionException exe = new ExecutionException(new RuntimeException("boom"));
+    try {
+      invokeParseAndThrow(exe);
+      fail("expected UserCodeExecutionException");
+    } catch (UserCodeExecutionException expected) {
+      assertTrue(expected.getCause() instanceof RuntimeException);
+    }
+  }
+}
 /*
  * Licensed to the Apache Software Foundation (ASF) under one
  * or more contributor license agreements.  See the NOTICE file

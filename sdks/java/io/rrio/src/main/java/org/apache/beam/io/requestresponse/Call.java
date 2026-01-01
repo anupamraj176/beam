@@ -616,10 +616,19 @@ class Call<RequestT, ResponseT> extends PTransform<PCollection<RequestT>, Result
     if (e.getCause() == null) {
       throw new UserCodeExecutionException(e);
     }
+
     Throwable cause = checkStateNotNull(e.getCause());
+
     if (cause instanceof UserCodeQuotaException) {
-      throw new UserCodeQuotaException(cause);
+      throw (UserCodeQuotaException) cause;
+    } else if (cause instanceof UserCodeTimeoutException) {
+      throw (UserCodeTimeoutException) cause;
+    } else if (cause instanceof UserCodeRemoteSystemException) {
+      throw (UserCodeRemoteSystemException) cause;
+    } else if (cause instanceof UserCodeExecutionException) {
+      throw (UserCodeExecutionException) cause;
     }
+
     throw new UserCodeExecutionException(cause);
   }
 }
